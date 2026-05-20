@@ -45,7 +45,7 @@ graph TD;
 5   Déploiement Front-End (HTML/CSS intégré) :
 - Création d'un rapport exécutif minimaliste généré dynamiquement par un script Python.
 
-🚀 Comment exécuter le projet localement
+## 🚀 Comment exécuter le projet localement
 1. Installer les dépendances :
 ```Bash
 pip install -r requirements.txt
