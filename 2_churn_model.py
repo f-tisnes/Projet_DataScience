@@ -1,93 +1,74 @@
 """
-Script 2 : Modélisation du risque d'attrition et interprétabilité métier.
-Objectif : Prédire les départs, comparer les modèles, et générer la liste d'appels.
+ÉTAPE 2 : MODÉLISATION MACHINE LEARNING ET INTERPRÉTATION
+Outils : Scikit-Learn, Matplotlib, Seaborn
+Objectif : Remplacer l'ancien modèle SAS, évaluer les métriques et expliquer les résultats.
 """
 
 import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.model_selection import train_test_split
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score
 
 def main():
-    # 1. Chargement de la base de données
+    # 1. Chargement des données
     try:
-        df = pd.read_csv('base_clients_ca.csv')
+        df = pd.read_csv('dataset_ml.csv')
     except FileNotFoundError:
-        print("Erreur : La base de données est introuvable. Lancez 1_generate_data.py d'abord.")
+        print("Erreur : Lancez 1_generate_data.py d'abord.")
         return
-
-    # L'ID client ne sert à rien pour l'IA, on le retire
+    
     X = df.drop(columns=['ID_Client', 'A_Quitte_La_Banque'])
     y = df['A_Quitte_La_Banque']
 
-    # 2. Séparation : 80% pour l'entraînement, 20% pour le test
+    # 2. Séparation Train / Test (Méthode de validation Data Science)
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 
-    # ---------------------------------------------------------
-    # 3. Entraînement des algorithmes 
-    # ---------------------------------------------------------
-    print("Entraînement des algorithmes prédictifs en cours...")
-    
-    # Modèle 1 : Régression Logistique
-    modele_log = LogisticRegression(max_iter=1000, random_state=42)
-    modele_log.fit(X_train, y_train)
-    precision_log = accuracy_score(y_test, modele_log.predict(X_test))
-    
-    # Modèle 2 : Random Forest
+    # 3. Modèle de référence (Reproduction de l'ancien modèle SAS)
+    print("--- ÉVALUATION DES MODÈLES ---")
+    modele_baseline = LogisticRegression(max_iter=1000)
+    modele_baseline.fit(X_train, y_train)
+    acc_baseline = accuracy_score(y_test, modele_baseline.predict(X_test))
+    print(f"Précision de l'ancien modèle linéaire (Type SAS) : {acc_baseline * 100:.1f}%")
+
+    # 4. Nouveau Modèle (Random Forest)
     modele_rf = RandomForestClassifier(n_estimators=100, random_state=42)
     modele_rf.fit(X_train, y_train)
-    precision_rf = accuracy_score(y_test, modele_rf.predict(X_test))
+    predictions_rf = modele_rf.predict(X_test)
+    acc_rf = accuracy_score(y_test, predictions_rf)
+    print(f"Précision du nouveau modèle (Random Forest)      : {acc_rf * 100:.1f}%\n")
 
-    # 4. Affichage des performances
-    print("\n--- RÉSULTATS DES MODÈLES ---")
-    print(f"Régression Logistique : {precision_log * 100:.1f} % de précision")
-    print(f"Random Forest         : {precision_rf * 100:.1f} % de précision")
-    print("Le Random Forest étant plus performant, nous l'utilisons pour l'analyse métier.")
-
-    # ---------------------------------------------------------
-    # 5. Interprétabilité Métier : Le Graphique
-    # ---------------------------------------------------------
-    print("\nGénération du rapport d'explicabilité métier...")
-    importance_variables = pd.DataFrame({
-        'Critère_Bancaire': X.columns,
-        'Impact_Sur_Le_Depart': modele_rf.feature_importances_
-    }).sort_values(by='Impact_Sur_Le_Depart', ascending=False)
+    # 5. Interprétabilité du Modèle (Feature Importance)
+    print("Génération du graphique d'explicabilité...")
+    importance = pd.DataFrame({
+        'Feature': X.columns,
+        'Importance': modele_rf.feature_importances_
+    }).sort_values(by='Importance', ascending=False)
 
     plt.figure(figsize=(10, 6))
     sns.barplot(
-        x='Impact_Sur_Le_Depart', 
-        y='Critère_Bancaire', 
-        data=importance_variables, 
-        hue='Critère_Bancaire',
-        palette='Blues_r',
+        x='Importance', 
+        y='Feature', 
+        data=importance, 
+        hue='Feature', 
+        palette='viridis', 
         legend=False
     )
-    plt.title("Qu'est-ce qui pousse nos clients à quitter la banque ?", fontsize=14, fontweight='bold')
-    plt.xlabel("Poids du critère dans la décision de départ", fontsize=12)
-    plt.ylabel("Critères", fontsize=12)
+    plt.title("Importance des Variables (Random Forest)", fontsize=14, fontweight='bold')
+    plt.xlabel("Poids dans la décision de l'algorithme", fontsize=12)
+    plt.ylabel("Variables", fontsize=12)
     plt.tight_layout()
     
-    chemin_image = 'graphique_churn.png'
-    plt.savefig(chemin_image, dpi=300, bbox_inches='tight')
-    
-    # ---------------------------------------------------------
-    # 6. Le Livrable Final : La liste d'appels ciblée
-    # ---------------------------------------------------------
-    probabilites_depart = modele_rf.predict_proba(X)[:, 1]
-    
-    df_final = df.copy()
-    df_final['Score_Risque_Depart_Prc'] = (probabilites_depart * 100).round(1)
-    
-    liste_prioritaire = df_final.sort_values(by='Score_Risque_Depart_Prc', ascending=False)
-    
-    fichier_appels = 'liste_appels_prioritaires.csv'
-    liste_prioritaire.head(50).to_csv(fichier_appels, index=False)
-    
-    print(f"\n SUCCÈS : Graphique sauvegardé dans '{chemin_image}'")
-    print(f" SUCCÈS : Liste du Top 50 des appels exportée dans '{fichier_appels}'")
+    chemin_image = 'graphique_feature_importance.png'
+    plt.savefig(chemin_image, dpi=300)
+    print(f" Graphique sauvegardé : '{chemin_image}'")
+
+    # 6. Déploiement : Scoring des clients
+    df['Proba_Churn_%'] = (modele_rf.predict_proba(X)[:, 1] * 100).round(1)
+    df.sort_values(by='Proba_Churn_%', ascending=False).head(50).to_csv('scoring_clients.csv', index=False)
+    print(" Fichier de scoring exporté : 'scoring_clients.csv'")
 
 if __name__ == "__main__":
     main()
