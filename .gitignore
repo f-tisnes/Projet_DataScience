@@ -1,0 +1,10 @@
+# Fichiers de données (Ne jamais publier de data sur GitHub)
+*.csv
+*.xlsx
+
+# Fichiers temporaires Python
+__pycache__/
+*.pyc
+
+# Fichiers système
+.DS_Store
